@@ -1,34 +1,37 @@
-# jaide
+# JAIDE (Demo Version)
 
-An Electron application with React and TypeScript
+JAIDE is a lightweight browser-based code editor with local AI integration, built as a college minor project demonstration.
 
-## Recommended IDE Setup
+## Setup
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
-
-## Project Setup
-
-### Install
-
+### 1. Database Setup (MySQL 8)
+Ensure MySQL 8 is running locally:
 ```bash
-$ npm install
+mysql -u root -p < database/schema.sql
 ```
 
-### Development
-
+### 2. Local AI Setup (Ollama)
+Ensure Ollama is installed and running, then pull the target model:
 ```bash
-$ npm run dev
+ollama serve
+ollama pull qwen2.5-coder:3b
 ```
 
-### Build
-
+### 3. Server Setup
+Navigate to the server directory, configure environment variables, install dependencies, and start development mode:
 ```bash
-# For windows
-$ npm run build:win
+cd server
+cp .env.example .env
+npm install
+npm run dev
+```
 
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
+### 4. Verify Health
+Verify that both MySQL and Ollama are reachable:
+```bash
+curl http://127.0.0.1:4000/api/health
+```
+Expected output when healthy:
+```json
+{"status":"ok","mysql":true,"ollama":true,"model":"qwen2.5-coder:3b"}
 ```

@@ -1,0 +1,7 @@
+{
+  "summary": "Modular Express REST API following clean college library conventions with async/await and uniform JSON response envelopes.",
+  "naming": "Use camelCase for all variables and function names. Use PascalCase for classes and components. Avoid snake_case and kebab-case in JavaScript identifiers.",
+  "structure": "Three-tier architecture: routes/ handle HTTP requests and JSON envelopes, services/ contain core domain logic, and models/ manage data persistence.",
+  "errors": "Wrap asynchronous route operations in try/catch blocks. API responses must consistently use the envelope format: { success, message, data }.",
+  "formatting": "Use single quotes for string literals, 2-space indentation, mandatory semicolons at statement ends, and trailing commas in multi-line objects."
+}

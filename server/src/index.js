@@ -1,0 +1,41 @@
+/**
+ * @file   server/src/index.js
+ * @layer  config
+ * @owner  Backend (Praneet)
+ * @desc   Server entrypoint initializing project record and starting HTTP listener on 127.0.0.1.
+ */
+
+import path from 'path';
+import app from './app.js';
+import { env } from './config/env.js';
+import { upsertProject } from './db/queries/projects.js';
+
+// ── Startup & Initialization ─────────────────────────────────────────────────
+
+/**
+ * Boots the server and registers the active project directory in the database.
+ * @returns {Promise<void>}
+ */
+async function startServer() {
+  const resolvedRoot = path.resolve(process.cwd(), env.PROJECT_ROOT);
+  const projectName = path.basename(resolvedRoot);
+
+  try {
+    const projectId = await upsertProject({
+      name: projectName,
+      rootPath: resolvedRoot
+    });
+    console.log(`[STARTUP] Registered project '${projectName}' (ID: ${projectId}) at ${resolvedRoot}`);
+  } catch (err) {
+    // NOTE: If MySQL is not running at startup, log warning and let health check report degraded status
+    console.warn(`[STARTUP] Could not upsert project record: ${err.message}`);
+  }
+
+  // SECURITY: The server listens on 127.0.0.1 only to prevent unauthorized local network exposure
+  // TODO(major): Replace HTTP server with Electron IPC (window.jaide.fs.*) for the desktop version
+  app.listen(env.PORT, '127.0.0.1', () => {
+    console.log(`🚀 JAIDE backend listening on http://127.0.0.1:${env.PORT}`);
+  });
+}
+
+startServer();

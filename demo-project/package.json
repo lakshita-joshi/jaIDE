@@ -1,0 +1,13 @@
+{
+  "name": "college-library-api",
+  "version": "1.0.0",
+  "description": "Demo college library REST API for JAIDE code editor",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
