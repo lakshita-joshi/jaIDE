@@ -10,7 +10,9 @@ import {
   getHealth,
   getFileTree,
   getFileContent,
-  saveFileContent
+  saveFileContent,
+  analyse,
+  reviewFinding
 } from '../api/client.js';
 
 // ── Application Store ────────────────────────────────────────────────────────
@@ -30,6 +32,11 @@ export const useAppStore = create((set, get) => ({
   isLoadingTree: false,
   isLoadingFile: false,
   errorMessage: null,
+
+  // ── Analysis State ─────────────────────────────────────────────────────────
+  findingsByPath: {},
+  isAnalysing: false,
+  analyseError: null,
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -176,6 +183,58 @@ export const useAppStore = create((set, get) => ({
           model: 'Unavailable'
         }
       });
+    }
+  },
+
+  /**
+   * Executes AI code analysis on the provided file path and buffer content.
+   * @param {string} path - Project-relative file path.
+   * @param {string} content - Current editor buffer text.
+   * @returns {Promise<void>}
+   */
+  runAnalysis: async (path, content) => {
+    set({ isAnalysing: true, analyseError: null });
+    try {
+      const result = await analyse(path, content);
+      set((state) => ({
+        findingsByPath: {
+          ...state.findingsByPath,
+          [path]: result.findings || []
+        },
+        isAnalysing: false
+      }));
+    } catch (err) {
+      set({
+        analyseError: err.message || 'Analysis failed. Check backend connection.',
+        isAnalysing: false
+      });
+    }
+  },
+
+  /**
+   * Marks a finding as accepted or dismissed in the database and updates state.
+   * @param {string} path - File path containing the finding.
+   * @param {number} findingId - Finding database primary key.
+   * @param {boolean} accepted - True for accepted, false for dismissed.
+   * @returns {Promise<void>}
+   */
+  reviewFindingAction: async (path, findingId, accepted) => {
+    try {
+      await reviewFinding(findingId, accepted);
+      set((state) => {
+        const fileFindings = state.findingsByPath[path] || [];
+        const updated = fileFindings.map((f) =>
+          f.id === findingId ? { ...f, accepted } : f
+        );
+        return {
+          findingsByPath: {
+            ...state.findingsByPath,
+            [path]: updated
+          }
+        };
+      });
+    } catch (err) {
+      console.error('Failed to update finding status:', err);
     }
   }
 }));

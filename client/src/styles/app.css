@@ -237,6 +237,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  height: 100%;
+  overflow-y: auto;
 }
 
 .panel-header {
@@ -247,16 +249,260 @@ body {
   letter-spacing: 0.5px;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-.panel-placeholder {
-  background-color: var(--bg-primary);
-  border: 1px dashed var(--border-color);
-  border-radius: 6px;
-  padding: 20px;
-  text-align: center;
-  color: var(--text-secondary);
+.findings-total-badge {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+}
+
+.btn-analyse {
+  background-color: var(--accent-color);
+  color: var(--text-active);
+  border: none;
+  border-radius: 4px;
+  padding: 8px 12px;
   font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-analyse:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-analyse:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.panel-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--accent-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.panel-error {
+  background-color: rgba(241, 76, 76, 0.1);
+  border: 1px solid var(--status-error);
+  border-radius: 4px;
+  padding: 10px 12px;
+  color: var(--status-error);
+  font-size: 12px;
+}
+
+.panel-empty {
+  padding: 20px 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.severity-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.severity-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+
+.severity-header.high {
+  color: #ff6b6b;
+  background-color: rgba(255, 107, 107, 0.1);
+}
+
+.severity-header.medium {
+  color: #feca57;
+  background-color: rgba(254, 202, 87, 0.1);
+}
+
+.severity-header.low {
+  color: #48dbfb;
+  background-color: rgba(72, 219, 251, 0.1);
+}
+
+.count-badge {
+  background-color: rgba(0, 0, 0, 0.3);
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.finding-card {
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.finding-card:hover {
+  border-color: var(--accent-color);
+  background-color: var(--bg-tertiary);
+}
+
+.finding-card.accepted {
+  border-left: 3px solid var(--status-ok);
+  opacity: 0.75;
+}
+
+.finding-card.dismissed {
+  border-left: 3px solid var(--text-muted);
+  opacity: 0.5;
+}
+
+.finding-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.finding-line {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.finding-category-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.5px;
+}
+
+.finding-category-badge.bug {
+  background-color: #ff4757;
+  color: #fff;
+}
+
+.finding-category-badge.security {
+  background-color: #9b59b6;
+  color: #fff;
+}
+
+.finding-category-badge.style {
+  background-color: #1e90ff;
+  color: #fff;
+}
+
+.finding-message {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.finding-fix {
+  font-size: 11px;
+  background-color: var(--bg-secondary);
+  border-left: 2px solid var(--accent-color);
+  padding: 6px 8px;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.finding-fix code {
+  font-family: var(--font-mono);
+  color: var(--status-ok);
+  word-break: break-all;
+}
+
+.finding-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-action {
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-action.accept:hover {
+  background-color: var(--status-ok);
+  color: #000;
+  border-color: var(--status-ok);
+}
+
+.btn-action.dismiss:hover {
+  background-color: var(--status-error);
+  color: #fff;
+  border-color: var(--status-error);
+}
+
+.finding-status-badge {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.finding-status-badge.accepted {
+  color: var(--status-ok);
+}
+
+.finding-status-badge.dismissed {
+  color: var(--text-muted);
 }
 
 /* ── Status Bar ───────────────────────────────────────────────────────────── */

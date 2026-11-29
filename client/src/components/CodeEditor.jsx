@@ -2,7 +2,7 @@
  * @file   client/src/components/CodeEditor.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Hosts Monaco editor instance with keybindings, one model per file path, and line jumping.
+ * @desc   Hosts Monaco editor instance with keybindings, defect markers, and line jumping.
  */
 
 import React, { useRef, useEffect } from 'react';
@@ -34,6 +34,8 @@ function getLanguage(filePath) {
  */
 export default function CodeEditor() {
   const editorRef = useRef(null);
+  const monacoRef = useRef(null);
+
   const {
     openTabs,
     activePath,
@@ -41,7 +43,8 @@ export default function CodeEditor() {
     saveActiveFile,
     jumpToLine,
     setJumpToLine,
-    isLoadingFile
+    isLoadingFile,
+    findingsByPath
   } = useAppStore();
 
   const currentTab = openTabs.find((t) => t.path === activePath);
@@ -56,6 +59,42 @@ export default function CodeEditor() {
     }
   }, [jumpToLine, setJumpToLine]);
 
+  // ── Defect Markers / Squiggly Underlines ────────────────────────────────────
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    const editor = editorRef.current;
+    if (!monaco || !editor || !activePath) return;
+
+    const model = editor.getModel();
+    if (!model) return;
+
+    const fileFindings = findingsByPath[activePath] || [];
+
+    // NOTE: Map findings to Monaco markers: high -> Error, medium -> Warning, low -> Info
+    const markers = fileFindings
+      .filter((f) => f.accepted !== false)
+      .map((f) => {
+        let severity = monaco.MarkerSeverity.Info;
+        if (f.severity === 'high') severity = monaco.MarkerSeverity.Error;
+        else if (f.severity === 'medium') severity = monaco.MarkerSeverity.Warning;
+
+        const maxLine = model.getLineCount();
+        const targetLine = Math.min(Math.max(1, f.line), maxLine);
+        const lineLength = model.getLineLength(targetLine);
+
+        return {
+          startLineNumber: targetLine,
+          startColumn: 1,
+          endLineNumber: targetLine,
+          endColumn: lineLength + 1,
+          message: `[${f.category.toUpperCase()}] ${f.message}`,
+          severity
+        };
+      });
+
+    monaco.editor.setModelMarkers(model, 'jaide-analysis', markers);
+  }, [activePath, findingsByPath]);
+
   /**
    * Captures editor mount and attaches keyboard shortcuts.
    * @param {import('monaco-editor').editor.IStandaloneCodeEditor} editor
@@ -63,6 +102,7 @@ export default function CodeEditor() {
    */
   const handleEditorDidMount = (editor, monaco) => {
     editorRef.current = editor;
+    monacoRef.current = monaco;
 
     // NOTE: Bind Ctrl+S / Cmd+S shortcut directly to the save action in the store
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {

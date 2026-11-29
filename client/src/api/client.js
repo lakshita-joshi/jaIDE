@@ -102,3 +102,31 @@ export async function createFile(path, content = '') {
     body: JSON.stringify({ path, content })
   });
 }
+
+// ── Analysis API ─────────────────────────────────────────────────────────────
+
+/**
+ * Triggers defect and style analysis on a given file.
+ * @param {string} path - Relative file path.
+ * @param {string} content - Source code content to analyze.
+ * @returns {Promise<{ runId: number, findings: Array<object> }>}
+ */
+export async function analyse(path, content) {
+  return request('/api/analyse', {
+    method: 'POST',
+    body: JSON.stringify({ path, content })
+  });
+}
+
+/**
+ * Updates review acceptance state for a finding in the database.
+ * @param {number} id - Finding database ID.
+ * @param {boolean} accepted - True if accepted, false if dismissed.
+ * @returns {Promise<{ ok: true }>}
+ */
+export async function reviewFinding(id, accepted) {
+  return request(`/api/findings/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ accepted })
+  });
+}

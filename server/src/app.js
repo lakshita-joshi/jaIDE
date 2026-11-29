@@ -10,6 +10,8 @@ import cors from 'cors';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
 import healthRouter from './routes/health.js';
 import filesRouter from './routes/files.js';
+import analyseRouter from './routes/analyse.js';
+import findingsRouter from './routes/findings.js';
 
 const app = express();
 
@@ -23,6 +25,8 @@ app.use(express.json());
 
 app.use('/api/health', healthRouter);
 app.use('/api/files', filesRouter);
+app.use('/api/analyse', analyseRouter);
+app.use('/api/findings', findingsRouter);
 
 // ── Not Found Handler ────────────────────────────────────────────────────────
 
