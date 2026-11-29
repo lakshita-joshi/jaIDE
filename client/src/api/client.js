@@ -130,3 +130,31 @@ export async function reviewFinding(id, accepted) {
     body: JSON.stringify({ accepted })
   });
 }
+
+// ── Generation API ───────────────────────────────────────────────────────────
+
+/**
+ * Generates a new file adhering to project style and conventions.
+ * @param {string} instruction - Natural language task instruction.
+ * @param {string} targetPath - Relative destination file path.
+ * @returns {Promise<{ generationId: number, content: string, syntaxOk: boolean, examples: string[] }>}
+ */
+export async function generateFile(instruction, targetPath) {
+  return request('/api/generate', {
+    method: 'POST',
+    body: JSON.stringify({ instruction, targetPath })
+  });
+}
+
+/**
+ * Marks whether the user accepted and persisted the generated file.
+ * @param {number} id - Generation ID.
+ * @param {boolean} accepted - True if accepted.
+ * @returns {Promise<{ ok: true }>}
+ */
+export async function reviewGeneration(id, accepted) {
+  return request(`/api/generate/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ accepted })
+  });
+}

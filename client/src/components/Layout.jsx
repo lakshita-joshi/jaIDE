@@ -11,6 +11,7 @@ import Tabs from './Tabs.jsx';
 import CodeEditor from './CodeEditor.jsx';
 import FindingsPanel from './FindingsPanel.jsx';
 import StatusBar from './StatusBar.jsx';
+import NewFileDialog from './NewFileDialog.jsx';
 
 // ── Application Layout ───────────────────────────────────────────────────────
 
@@ -40,6 +41,9 @@ export default function Layout() {
 
       {/* ── Bottom: Subsystem Status Bar ── */}
       <StatusBar />
+
+      {/* ── Modal Dialog: Generation ── */}
+      <NewFileDialog />
     </div>
   );
 }

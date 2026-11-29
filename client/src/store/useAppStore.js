@@ -11,8 +11,11 @@ import {
   getFileTree,
   getFileContent,
   saveFileContent,
+  createFile,
   analyse,
-  reviewFinding
+  reviewFinding,
+  generateFile,
+  reviewGeneration
 } from '../api/client.js';
 
 // ── Application Store ────────────────────────────────────────────────────────
@@ -38,7 +41,13 @@ export const useAppStore = create((set, get) => ({
   isAnalysing: false,
   analyseError: null,
 
-  // ── Actions ────────────────────────────────────────────────────────────────
+  // ── Generation State ───────────────────────────────────────────────────────
+  isNewFileDialogOpen: false,
+  isGenerating: false,
+  generationResult: null,
+  generationError: null,
+
+  // ── Actions: Tree & Tabs ───────────────────────────────────────────────────
 
   /**
    * Loads project directory hierarchy from the backend.
@@ -174,7 +183,6 @@ export const useAppStore = create((set, get) => ({
       const health = await getHealth();
       set({ health });
     } catch (err) {
-      // NOTE: Fall back to degraded state when health endpoint is unreachable
       set({
         health: {
           status: 'degraded',
@@ -185,6 +193,8 @@ export const useAppStore = create((set, get) => ({
       });
     }
   },
+
+  // ── Actions: Analysis ──────────────────────────────────────────────────────
 
   /**
    * Executes AI code analysis on the provided file path and buffer content.
@@ -235,6 +245,72 @@ export const useAppStore = create((set, get) => ({
       });
     } catch (err) {
       console.error('Failed to update finding status:', err);
+    }
+  },
+
+  // ── Actions: Generation ────────────────────────────────────────────────────
+
+  /**
+   * Toggles the visibility state of the New File modal dialog.
+   * @param {boolean} isOpen
+   */
+  setNewFileDialogOpen: (isOpen) => {
+    set({
+      isNewFileDialogOpen: isOpen,
+      generationResult: null,
+      generationError: null
+    });
+  },
+
+  /**
+   * Generates a new file using the AI model based on natural language instructions.
+   * @param {string} instruction - What the new file should do.
+   * @param {string} targetPath - Intended file path.
+   * @returns {Promise<void>}
+   */
+  generateNewFile: async (instruction, targetPath) => {
+    set({ isGenerating: true, generationError: null, generationResult: null });
+    try {
+      const result = await generateFile(instruction, targetPath);
+      set({ generationResult: result, isGenerating: false });
+    } catch (err) {
+      set({
+        generationError: err.message || 'File generation failed.',
+        isGenerating: false
+      });
+    }
+  },
+
+  /**
+   * Accepts and writes the generated file to disk, updating DB and editor tabs.
+   * @param {string} targetPath - Relative destination path.
+   * @param {string} content - Final file text.
+   * @param {number} generationId - Database record ID.
+   * @returns {Promise<void>}
+   */
+  acceptGeneratedFile: async (targetPath, content, generationId) => {
+    try {
+      // 1. Create file on disk (POST /api/files - will throw 409 if file exists)
+      await createFile(targetPath, content);
+
+      // 2. Mark accepted in database
+      await reviewGeneration(generationId, true);
+
+      // 3. Refresh file tree so the new file appears in the explorer
+      await get().fetchTree();
+
+      // 4. Open the new file in tabs
+      await get().openFile(targetPath);
+
+      // 5. Close dialog
+      set({
+        isNewFileDialogOpen: false,
+        generationResult: null,
+        generationError: null
+      });
+    } catch (err) {
+      set({ generationError: err.message });
+      throw err;
     }
   }
 }));

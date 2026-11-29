@@ -89,7 +89,8 @@ export default function FindingsPanel() {
     findingsByPath,
     isAnalysing,
     analyseError,
-    runAnalysis
+    runAnalysis,
+    setNewFileDialogOpen
   } = useAppStore();
 
   const currentTab = openTabs.find((t) => t.path === activePath);
@@ -107,19 +108,28 @@ export default function FindingsPanel() {
   return (
     <aside className="findings-panel">
       <div className="panel-header">
-        <span>AI Analysis</span>
+        <span>AI Assistant</span>
         {findings.length > 0 && (
           <span className="findings-total-badge">{findings.length} problems</span>
         )}
       </div>
 
-      <button
-        className="btn-analyse"
-        disabled={!activePath || isAnalysing}
-        onClick={handleAnalyseClick}
-      >
-        {isAnalysing ? 'Analysing file...' : '⚡ Analyse this file'}
-      </button>
+      <div className="panel-button-stack">
+        <button
+          className="btn-analyse"
+          disabled={!activePath || isAnalysing}
+          onClick={handleAnalyseClick}
+        >
+          {isAnalysing ? 'Analysing file...' : '⚡ Analyse this file'}
+        </button>
+
+        <button
+          className="btn-new-file"
+          onClick={() => setNewFileDialogOpen(true)}
+        >
+          ✨ New file in my style
+        </button>
+      </div>
 
       {/* ── State: Loading ── */}
       {isAnalysing && (
@@ -143,7 +153,7 @@ export default function FindingsPanel() {
         <>
           {!activePath ? (
             <div className="panel-empty">
-              Open a file from the explorer to run code analysis.
+              Open a file from the explorer to run code analysis or generate a new file.
             </div>
           ) : findings.length === 0 ? (
             <div className="panel-empty">

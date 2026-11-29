@@ -262,6 +262,12 @@ body {
   font-size: 10px;
 }
 
+.panel-button-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .btn-analyse {
   background-color: var(--accent-color);
   color: var(--text-active);
@@ -285,6 +291,28 @@ body {
 .btn-analyse:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn-new-file {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-new-file:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-active);
+  border-color: var(--text-secondary);
 }
 
 .panel-loading {
@@ -503,6 +531,244 @@ body {
 
 .finding-status-badge.dismissed {
   color: var(--text-muted);
+}
+
+/* ── Modal Dialog: Generation ─────────────────────────────────────────────── */
+
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(2px);
+}
+
+.modal-dialog {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  width: 680px;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.modal-header {
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-tertiary);
+}
+
+.modal-header h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-active);
+}
+
+.modal-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.modal-close-btn:hover {
+  color: var(--text-active);
+}
+
+.modal-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.modal-input,
+.modal-textarea {
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-active);
+  padding: 8px 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  outline: none;
+}
+
+.modal-input:focus,
+.modal-textarea:focus {
+  border-color: var(--accent-color);
+}
+
+.modal-actions-primary {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.btn-modal-generate {
+  background-color: var(--accent-color);
+  color: var(--text-active);
+  border: none;
+  border-radius: 4px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-modal-generate:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-modal-generate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.modal-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.modal-error {
+  background-color: rgba(241, 76, 76, 0.15);
+  border: 1px solid var(--status-error);
+  border-radius: 4px;
+  padding: 8px 12px;
+  color: var(--status-error);
+  font-size: 12px;
+}
+
+.generation-preview-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.preview-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.meta-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.syntax-badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.syntax-badge.ok {
+  background-color: rgba(78, 201, 176, 0.15);
+  color: var(--status-ok);
+  border: 1px solid var(--status-ok);
+}
+
+.syntax-badge.warning {
+  background-color: rgba(204, 167, 0, 0.15);
+  color: var(--status-degraded);
+  border: 1px solid var(--status-degraded);
+}
+
+.examples-tag {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.preview-editor-box {
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-modal-primary {
+  background-color: var(--status-ok);
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-modal-primary:hover {
+  background-color: #5fe0c5;
+}
+
+.btn-modal-secondary {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-modal-secondary:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-active);
+}
+
+.btn-modal-cancel {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-modal-cancel:hover {
+  color: var(--text-active);
 }
 
 /* ── Status Bar ───────────────────────────────────────────────────────────── */

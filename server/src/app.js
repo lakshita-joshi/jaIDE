@@ -12,6 +12,7 @@ import healthRouter from './routes/health.js';
 import filesRouter from './routes/files.js';
 import analyseRouter from './routes/analyse.js';
 import findingsRouter from './routes/findings.js';
+import generateRouter from './routes/generate.js';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/health', healthRouter);
 app.use('/api/files', filesRouter);
 app.use('/api/analyse', analyseRouter);
 app.use('/api/findings', findingsRouter);
+app.use('/api/generate', generateRouter);
 
 // ── Not Found Handler ────────────────────────────────────────────────────────
 
