@@ -309,10 +309,32 @@ body {
   gap: 6px;
 }
 
-.btn-new-file:hover {
+.btn-new-file:hover:not(:disabled) {
   background-color: var(--bg-hover);
   color: var(--text-active);
   border-color: var(--text-secondary);
+}
+
+.btn-new-file:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.panel-offline-warning {
+  background-color: rgba(204, 167, 0, 0.15);
+  border: 1px solid var(--status-degraded);
+  border-radius: 4px;
+  padding: 8px 10px;
+  color: var(--status-degraded);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.panel-offline-warning code {
+  font-family: var(--font-mono);
+  background: rgba(0, 0, 0, 0.3);
+  padding: 1px 4px;
+  border-radius: 3px;
 }
 
 .panel-loading {

@@ -90,20 +90,26 @@ export default function FindingsPanel() {
     isAnalysing,
     analyseError,
     runAnalysis,
-    setNewFileDialogOpen
+    setNewFileDialogOpen,
+    health
   } = useAppStore();
 
   const currentTab = openTabs.find((t) => t.path === activePath);
   const findings = (activePath && findingsByPath[activePath]) || [];
+  const isOllamaOnline = Boolean(health.ollama);
 
   const handleAnalyseClick = () => {
-    if (!activePath || !currentTab || isAnalysing) return;
+    if (!activePath || !currentTab || isAnalysing || !isOllamaOnline) return;
     runAnalysis(activePath, currentTab.content);
   };
 
   const highFindings = findings.filter((f) => f.severity === 'high');
   const mediumFindings = findings.filter((f) => f.severity === 'medium');
   const lowFindings = findings.filter((f) => f.severity === 'low');
+
+  const ollamaTooltip = !isOllamaOnline
+    ? 'Ollama is offline or model is not pulled. Start Ollama or set USE_AI_MOCKS=true in .env'
+    : undefined;
 
   return (
     <aside className="findings-panel">
@@ -117,7 +123,8 @@ export default function FindingsPanel() {
       <div className="panel-button-stack">
         <button
           className="btn-analyse"
-          disabled={!activePath || isAnalysing}
+          disabled={!activePath || isAnalysing || !isOllamaOnline}
+          title={ollamaTooltip || (!activePath ? 'Open a file first' : 'Analyze file defects')}
           onClick={handleAnalyseClick}
         >
           {isAnalysing ? 'Analysing file...' : '⚡ Analyse this file'}
@@ -125,11 +132,20 @@ export default function FindingsPanel() {
 
         <button
           className="btn-new-file"
+          disabled={!isOllamaOnline}
+          title={ollamaTooltip || 'Generate new file in project style'}
           onClick={() => setNewFileDialogOpen(true)}
         >
           ✨ New file in my style
         </button>
       </div>
+
+      {/* ── State: Offline Warning ── */}
+      {!isOllamaOnline && (
+        <div className="panel-offline-warning">
+          ⚠️ Local AI engine is offline. Start Ollama with model <code>{health.model || 'qwen2.5-coder:3b'}</code> to enable AI actions.
+        </div>
+      )}
 
       {/* ── State: Loading ── */}
       {isAnalysing && (

@@ -1,37 +1,185 @@
-# JAIDE (Demo Version)
+# JAIDE (Just An AI Developer Environment) - Demo Version
 
-JAIDE is a lightweight browser-based code editor with local AI integration, built as a college minor project demonstration.
+> A lightweight, browser-based code editor with private, local AI integration built as a college minor project demonstration. Architected to upgrade cleanly into a full Electron desktop IDE for the final major project.
 
-## Setup
+---
 
-### 1. Database Setup (MySQL 8)
-Ensure MySQL 8 is running locally:
-```bash
-mysql -u root -p < database/schema.sql
+## 🏗️ Architecture Overview
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│                        JAIDE Frontend (React 18 + Vite)                │
+│  ┌──────────────────┐  ┌─────────────────────────┐  ┌────────────────┐ │
+│  │   File Explorer  │  │   Monaco Editor (Local) │  │  AI Assistant  │ │
+│  │   (Recursive)    │  │   (Markers & Shortcuts) │  │  (Findings/Gen)│ │
+│  └─────────┬────────┘  └────────────┬────────────┘  └────────┬───────┘ │
+└────────────┼────────────────────────┼────────────────────────┼─────────┘
+             │                        │                        │
+             ▼                        ▼                        ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                        JAIDE Backend (Express 4 API)                   │
+│  ┌──────────────────────┐  ┌───────────────────┐  ┌──────────────────┐ │
+│  │     fileService      │  │  analysisService  │  │ generationService│ │
+│  │   (safePath sandbox) │  │  (evidence rule)  │  │  (syntax verify) │ │
+│  └──────────┬───────────┘  └─────────┬─────────┘  └────────┬─────────┘ │
+└─────────────┼────────────────────────┼─────────────────────┼───────────┘
+              │                        │                     │
+              ▼                        ▼                     ▼
+┌───────────────────────────┐ ┌───────────────────────────┐ ┌──────────┐
+│      Target Codebase      │ │       MySQL 8 Store       │ │  Ollama  │
+│  (demo-project / college) │ │ (projects, runs, findings)│ │  (Local) │
+└───────────────────────────┘ └───────────────────────────┘ └──────────┘
 ```
 
-### 2. Local AI Setup (Ollama)
-Ensure Ollama is installed and running, then pull the target model:
+---
+
+## 📁 Repository Structure
+
+```text
+jaide-demo/
+├── package.json              # Root npm workspaces configuration
+├── README.md                 # Complete system documentation
+├── database/
+│   └── schema.sql            # MySQL database schema (projects, findings, generations)
+├── docs/
+│   ├── DEMO_BUGS.md          # Reference table of planted bugs (presenter only)
+│   └── DEMO_SCRIPT.md        # 3-minute live presentation walkthrough & viva Q&A
+├── demo-project/             # Sample Express college library codebase opened by JAIDE
+│   ├── .jaide/style.json     # Team architectural and code style profile
+│   ├── index.js              # Demo project entrypoint
+│   ├── models/               # bookModel.js, memberModel.js
+│   ├── routes/               # books.js, members.js
+│   └── services/             # bookService.js, memberService.js
+├── server/                   # Backend Express application
+│   ├── package.json          # Node.js dependencies (express, mysql2, zod, ollama)
+│   ├── .env.example          # Environment variable template
+│   └── src/
+│       ├── index.js          # HTTP server listener (127.0.0.1 sandbox)
+│       ├── app.js            # Express app configuration & middleware
+│       ├── config/env.js     # Zod-validated environment config
+│       ├── db/               # Connection pool & query modules
+│       ├── middleware/       # asyncHandler, errorHandler, validate
+│       ├── routes/           # health, files, analyse, findings, generate
+│       ├── services/         # fileService, aiService, analysisService, generationService
+│       ├── prompts/          # analyse.v1.js, generate.v1.js
+│       └── mocks/            # analyse.json, generate.json (offline fallback)
+└── client/                   # Frontend React + Monaco workspace
+    ├── package.json          # Vite + React 18 + Monaco + Zustand
+    ├── vite.config.js        # Vite dev server with /api proxy
+    └── src/
+        ├── main.jsx          # App entrypoint with offline Monaco worker registration
+        ├── App.jsx           # Root layout with global shortcuts (Ctrl+S, Ctrl+W)
+        ├── api/client.js     # Centralized HTTP request client
+        ├── store/useAppStore.js # Global Zustand store
+        ├── components/       # Layout, FileTree, Tabs, CodeEditor, FindingsPanel, NewFileDialog, StatusBar
+        └── styles/           # theme.css (CSS variables), app.css (dark theme)
+```
+
+---
+
+## 🚀 Setup & Installation
+
+### Prerequisites
+* **Node.js 20+** installed.
+* **MySQL 8** server running locally.
+* **Ollama** installed with `qwen2.5-coder:3b` pulled.
+
+### 1. Database Setup
+Initialize the database and relational tables:
+```bash
+# In MySQL shell or PowerShell:
+Get-Content database/schema.sql | mysql -u root -p
+```
+
+### 2. Local AI Setup
+Ensure Ollama is running and download the coding model:
 ```bash
 ollama serve
 ollama pull qwen2.5-coder:3b
 ```
 
-### 3. Server Setup
-Navigate to the server directory, configure environment variables, install dependencies, and start development mode:
+### 3. Server Configuration & Install
 ```bash
 cd server
-cp .env.example .env
+copy .env.example .env
 npm install
+cd ..
+```
+
+### 4. Client Install
+```bash
+cd client
+npm install
+cd ..
+```
+
+---
+
+## 💻 Running the Application
+
+### Option A: Run Both Concurrently (Recommended)
+From the repository root:
+```bash
 npm run dev
 ```
 
-### 4. Verify Health
-Verify that both MySQL and Ollama are reachable:
-```bash
-curl http://127.0.0.1:4000/api/health
-```
-Expected output when healthy:
-```json
-{"status":"ok","mysql":true,"ollama":true,"model":"qwen2.5-coder:3b"}
-```
+### Option B: Run in Separate Terminals
+* **Terminal 1 (Backend):**
+  ```bash
+  cd server
+  npm run dev
+  ```
+* **Terminal 2 (Frontend):**
+  ```bash
+  cd client
+  npm run dev
+  ```
+
+Open your browser at: **`http://localhost:5173`**
+
+---
+
+## 🎯 How to Run the Demo Features
+
+### 1. File Explorer & Editor
+* Browse the `demo-project` file hierarchy in the left sidebar.
+* Click files to open in tabs.
+* Make edits and press **`Ctrl+S`** to save.
+* Press **`Ctrl+W`** to close active tabs.
+
+### 2. "Analyse This File" (Static Code Analysis)
+* Open `services/memberService.js` or `routes/books.js`.
+* Click **`⚡ Analyse this file`** in the right panel.
+* Findings appear categorized into **High**, **Medium**, and **Low** priority.
+* Click any finding to jump directly to the defect line in Monaco with squiggly error underlines.
+* Click **`Accept`** or **`Dismiss`** to record human review feedback in MySQL.
+
+### 3. "New File in My Style" (Style-Matched Generation)
+* Click **`✨ New file in my style`** in the right panel.
+* Enter instruction: `Create services/authService.js with login and register functions checking memberModel`.
+* Target path pre-fills based on the active folder.
+* Click **`Generate File`** to review code in a read-only Monaco preview.
+* Inspect the green **`● Syntax OK`** badge (verified via `node --check`).
+* Click **`Accept & Save`** to write the file and open it immediately in a tab.
+
+---
+
+## 🔧 Troubleshooting Guide
+
+| Issue | Cause | Resolution |
+| :--- | :--- | :--- |
+| `[HEALTH] MySQL unreachable at 127.0.0.1:3306` | MySQL service stopped or credentials incorrect. | Start MySQL service via Windows Services (`services.msc`) or XAMPP; verify `MYSQL_PASSWORD` in `server/.env`. |
+| `[HEALTH] Ollama unreachable at http://127.0.0.1:11434` | Ollama background service is not running. | Launch Ollama from Start Menu or run `ollama serve` in a new terminal. |
+| `Ollama is running but model 'qwen2.5-coder:3b' is not pulled` | Model weights missing. | Run `ollama pull qwen2.5-coder:3b`. |
+| `bind: Only one usage of each socket address is normally permitted` | Ollama or server port is already bound. | Ollama is already running in background (system tray). Kill existing node processes if port 4000 is occupied: `Get-Process node \| Stop-Process`. |
+| AI analysis takes too long on CPU | CPU inference throttling during presentation. | Set `USE_AI_MOCKS=true` in `server/.env` for instant offline responses. |
+
+---
+
+## 🔮 Major Project Upgrade Path (TODO)
+
+This demo is explicitly structured for seamless graduation into the major project:
+1. **Desktop Shell:** Replace HTTP `fileService` with Electron IPC channels (`window.jaide.fs.*`).
+2. **Semantic Context Retrieval:** Replace directory heuristic example picker with a **ChromaDB vector database** using embedding similarity.
+3. **Automated Style Profiling:** Replace hand-written `.jaide/style.json` with an automatic AST pattern extractor.
+4. **Specialized Model:** Switch base Ollama model to a fine-tuned LoRA model trained specifically on project codebases.
