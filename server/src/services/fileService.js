@@ -19,13 +19,13 @@ const IGNORED_NAMES = new Set(['node_modules', '.git', '.jaide']);
 
 /**
  * Validates and resolves a relative path, ensuring it stays strictly inside PROJECT_ROOT.
- * @param {string} relativePath - Target path relative to project root.
+ * @param {string} [relativePath=''] - Target path relative to project root.
  * @returns {string} Fully resolved, safe absolute path.
- * @throws {AppError} When the path escapes PROJECT_ROOT.
+ * @throws {AppError} When the path escapes PROJECT_ROOT or is invalid.
  */
-export function safePath(relativePath) {
+export function safePath(relativePath = '') {
   // SECURITY: Prevent path traversal attacks (e.g., ../../etc/passwd or ../server/.env)
-  if (!relativePath || typeof relativePath !== 'string') {
+  if (typeof relativePath !== 'string') {
     throw new AppError(400, 'BAD_REQUEST', 'A valid file path is required.');
   }
 
@@ -101,9 +101,13 @@ export async function getTree(dirPath = '') {
  * Reads UTF-8 text content from a file inside the project.
  * @param {string} relativePath - Path to target file relative to PROJECT_ROOT.
  * @returns {Promise<{ path: string, content: string }>} File path and text content.
- * @throws {AppError} If the file does not exist.
+ * @throws {AppError} If the file does not exist or path is empty.
  */
 export async function readFile(relativePath) {
+  if (!relativePath || typeof relativePath !== 'string') {
+    throw new AppError(400, 'BAD_REQUEST', 'A valid file path is required.');
+  }
+
   const fullPath = safePath(relativePath);
 
   try {
@@ -125,9 +129,13 @@ export async function readFile(relativePath) {
  * @param {string} relativePath - Path to target file.
  * @param {string} content - New text content to persist.
  * @returns {Promise<{ ok: true }>} Confirmation object.
- * @throws {AppError} If file cannot be written.
+ * @throws {AppError} If file cannot be written or path is empty.
  */
 export async function writeFile(relativePath, content) {
+  if (!relativePath || typeof relativePath !== 'string') {
+    throw new AppError(400, 'BAD_REQUEST', 'A valid file path is required.');
+  }
+
   const fullPath = safePath(relativePath);
 
   try {
@@ -143,9 +151,13 @@ export async function writeFile(relativePath, content) {
  * @param {string} relativePath - Target file path.
  * @param {string} [content=''] - Initial file contents.
  * @returns {Promise<{ ok: true }>} Confirmation object.
- * @throws {AppError} When file already exists.
+ * @throws {AppError} When file already exists or path is empty.
  */
 export async function createFile(relativePath, content = '') {
+  if (!relativePath || typeof relativePath !== 'string') {
+    throw new AppError(400, 'BAD_REQUEST', 'A valid file path is required.');
+  }
+
   const fullPath = safePath(relativePath);
 
   try {

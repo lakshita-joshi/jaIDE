@@ -1,0 +1,104 @@
+/**
+ * @file   client/src/api/client.js
+ * @layer  api
+ * @owner  Frontend (Lakshita)
+ * @desc   Central HTTP client performing network requests with normalized error handling.
+ */
+
+// ── Generic Request Wrapper ──────────────────────────────────────────────────
+
+/**
+ * Executes an HTTP fetch and unwraps JSON responses, standardizing API errors.
+ * @param {string} url - API endpoint URL.
+ * @param {RequestInit} [options={}] - Standard Fetch options.
+ * @returns {Promise<any>} Parsed JSON response payload.
+ * @throws {{ code: string, message: string }} Structured backend error object.
+ */
+export async function request(url, options = {}) {
+  // TODO(major): Replace fetch network requests with Electron IPC bridge calls
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  };
+
+  let res;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch (err) {
+    // NOTE: Handle offline or network failure gracefully before parsing
+    const networkError = new Error('Unable to connect to JAIDE backend server.');
+    networkError.code = 'NETWORK_ERROR';
+    throw networkError;
+  }
+
+  let data;
+  try {
+    data = await res.json();
+  } catch (err) {
+    data = { code: 'INTERNAL', message: `Server returned HTTP ${res.status}` };
+  }
+
+  if (!res.ok) {
+    const error = new Error(data.message || 'API request failed');
+    error.code = data.code || 'INTERNAL';
+    error.status = res.status;
+    throw error;
+  }
+
+  return data;
+}
+
+// ── Health API ───────────────────────────────────────────────────────────────
+
+/**
+ * Queries server and subsystem diagnostic status.
+ * @returns {Promise<{ status: 'ok'|'degraded', mysql: boolean, ollama: boolean, model: string }>}
+ */
+export async function getHealth() {
+  return request('/api/health');
+}
+
+// ── Files API ────────────────────────────────────────────────────────────────
+
+/**
+ * Retrieves the complete file tree of the project.
+ * @returns {Promise<Array<{ name: string, path: string, type: 'file'|'dir', children?: Array }>>}
+ */
+export async function getFileTree() {
+  return request('/api/files/tree');
+}
+
+/**
+ * Fetches the UTF-8 content of a file.
+ * @param {string} path - Relative path to file.
+ * @returns {Promise<{ path: string, content: string }>}
+ */
+export async function getFileContent(path) {
+  return request(`/api/files/content?path=${encodeURIComponent(path)}`);
+}
+
+/**
+ * Saves modified content to an existing file.
+ * @param {string} path - Target relative file path.
+ * @param {string} content - New file content.
+ * @returns {Promise<{ ok: true }>}
+ */
+export async function saveFileContent(path, content) {
+  return request('/api/files/content', {
+    method: 'PUT',
+    body: JSON.stringify({ path, content })
+  });
+}
+
+/**
+ * Creates a brand new file in the project.
+ * @param {string} path - Target relative file path.
+ * @param {string} [content=''] - Initial content.
+ * @returns {Promise<{ ok: true }>}
+ */
+export async function createFile(path, content = '') {
+  return request('/api/files', {
+    method: 'POST',
+    body: JSON.stringify({ path, content })
+  });
+}
