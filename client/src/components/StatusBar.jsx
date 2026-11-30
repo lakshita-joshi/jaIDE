@@ -2,7 +2,7 @@
  * @file   client/src/components/StatusBar.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Bottom status bar polling backend diagnostics and displaying model state.
+ * @desc   Bottom status bar displaying live problem totals, SSE connection health, and subsystem status.
  */
 
 import React, { useEffect } from 'react';
@@ -11,11 +11,19 @@ import { useAppStore } from '../store/useAppStore.js';
 // ── Status Bar Component ─────────────────────────────────────────────────────
 
 /**
- * Bottom diagnostics bar displaying subsystem connectivity.
+ * Bottom diagnostics bar displaying live problem counts and subsystem connectivity.
  * @returns {JSX.Element}
  */
 export default function StatusBar() {
-  const { health, fetchHealth } = useAppStore();
+  const {
+    health,
+    fetchHealth,
+    totalCounts,
+    toggleProblems,
+    liveStatus
+  } = useAppStore();
+
+  const { errors, warnings } = totalCounts();
 
   useEffect(() => {
     fetchHealth();
@@ -28,10 +36,32 @@ export default function StatusBar() {
   }, [fetchHealth]);
 
   const isServerOk = health.status === 'ok';
+  const isLiveCheckConnected = liveStatus === 'connected';
 
   return (
     <footer className="layout-statusbar">
       <div className="statusbar-group">
+        {/* ── Problems Summary Toggle ── */}
+        <button
+          className="statusbar-problems-btn"
+          onClick={toggleProblems}
+          title="Toggle Problems panel (Ctrl+Shift+M)"
+        >
+          <span className="statusbar-stat">⛔ {errors}</span>
+          <span className="statusbar-stat">⚠ {warnings}</span>
+        </button>
+
+        {/* ── Live Check SSE Status ── */}
+        <div className="statusbar-item">
+          <span
+            className={`status-dot ${isLiveCheckConnected ? 'ok' : 'degraded'}`}
+          />
+          <span>
+            Live check: {isLiveCheckConnected ? 'on' : 'reconnecting'}
+          </span>
+        </div>
+
+        {/* ── Subsystem Indicators ── */}
         <div className="statusbar-item">
           <span className={`status-dot ${isServerOk ? 'ok' : 'degraded'}`} />
           <span>Backend: {health.status.toUpperCase()}</span>

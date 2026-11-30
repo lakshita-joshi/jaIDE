@@ -2,7 +2,7 @@
  * @file   client/src/editor/setupMonaco.js
  * @layer  config
  * @owner  Frontend (Lakshita)
- * @desc   Offline configuration for Monaco Editor loading workers locally via Vite.
+ * @desc   Offline configuration for Monaco Editor loading workers locally via Vite and turning off built-in diagnostics.
  */
 
 import { loader } from '@monaco-editor/react';
@@ -33,6 +33,18 @@ self.MonacoEnvironment = {
     return new editorWorker();
   }
 };
+
+// NOTE: Turn off Monaco's built-in JS/TS diagnostics so our live project checker (Espree + ESLint + cross-file imports)
+// is the single, authoritative source of squiggly markers and red underlines across the workspace.
+monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: true,
+  noSyntaxValidation: true
+});
+
+monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: true,
+  noSyntaxValidation: true
+});
 
 // NOTE: Configures the React wrapper to use bundled monaco-editor instance instead of CDN
 loader.config({ monaco });

@@ -2,7 +2,7 @@
  * @file   client/src/api/client.js
  * @layer  api
  * @owner  Frontend (Lakshita)
- * @desc   Central HTTP client performing network requests with normalized error handling.
+ * @desc   Central HTTP and SSE client performing network requests with normalized error handling.
  */
 
 // ── Generic Request Wrapper ──────────────────────────────────────────────────
@@ -157,4 +157,69 @@ export async function reviewGeneration(id, accepted) {
     method: 'PATCH',
     body: JSON.stringify({ accepted })
   });
+}
+
+// ── Live Problem Checker API ─────────────────────────────────────────────────
+
+/**
+ * Retrieves full-project problem diagnostic results from disk.
+ * @returns {Promise<{ checkedAt: string, durationMs: number, fileCount: number, problems: Array }>}
+ */
+export async function getProblems() {
+  return request('/api/check');
+}
+
+/**
+ * Evaluates live project problems with in-memory unsaved buffer overrides.
+ * @param {Array<{ path: string, content: string }>} overrides - Active unsaved tab buffers.
+ * @returns {Promise<{ checkedAt: string, durationMs: number, fileCount: number, problems: Array }>}
+ */
+export async function checkLive(overrides = []) {
+  return request('/api/check', {
+    method: 'POST',
+    body: JSON.stringify({ overrides })
+  });
+}
+
+/**
+ * Opens Server-Sent Events (SSE) stream pushing live problem diagnostics in real-time.
+ * @param {(result: object) => void} onResult - Callback triggered with incoming problem payloads.
+ * @param {(status: 'connected'|'reconnecting'|'off') => void} [onStatus] - Connection status callback.
+ * @returns {() => void} Teardown function closing the event stream.
+ */
+export function openProblemStream(onResult, onStatus) {
+  let eventSource = null;
+
+  try {
+    eventSource = new EventSource('/api/check/stream');
+
+    eventSource.onopen = () => {
+      if (onStatus) onStatus('connected');
+    };
+
+    eventSource.addEventListener('problems', (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (onResult) onResult(data);
+        if (onStatus) onStatus('connected');
+      } catch (err) {
+        console.error('[SSE] Failed to parse problem event payload:', err);
+      }
+    });
+
+    eventSource.onerror = () => {
+      // EventSource auto-reconnects natively
+      if (onStatus) onStatus('reconnecting');
+    };
+  } catch (err) {
+    if (onStatus) onStatus('off');
+  }
+
+  return () => {
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+    if (onStatus) onStatus('off');
+  };
 }

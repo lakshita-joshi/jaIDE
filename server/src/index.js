@@ -9,6 +9,7 @@ import path from 'path';
 import app from './app.js';
 import { env } from './config/env.js';
 import { upsertProject } from './db/queries/projects.js';
+import { startWatcher } from './services/watchService.js';
 
 // ── Startup & Initialization ─────────────────────────────────────────────────
 
@@ -33,8 +34,21 @@ async function startServer() {
 
   // SECURITY: The server listens on 127.0.0.1 only to prevent unauthorized local network exposure
   // TODO(major): Replace HTTP server with Electron IPC (window.jaide.fs.*) for the desktop version
-  app.listen(env.PORT, '127.0.0.1', () => {
+  app.listen(env.PORT, '127.0.0.1', async () => {
     console.log(`🚀 JAIDE backend listening on http://127.0.0.1:${env.PORT}`);
+
+    try {
+      const initial = await startWatcher();
+      if (initial) {
+        const errorCount = initial.problems.filter((p) => p.severity === 'error').length;
+        const warningCount = initial.problems.filter((p) => p.severity === 'warning').length;
+        console.log(
+          `Live check: ${initial.fileCount} files, ${errorCount} errors, ${warningCount} warnings in ${initial.durationMs} ms`
+        );
+      }
+    } catch (err) {
+      console.warn(`[WATCH] Failed to initialize live watch service: ${err.message}`);
+    }
   });
 }
 

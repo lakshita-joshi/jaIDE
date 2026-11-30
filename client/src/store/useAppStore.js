@@ -2,7 +2,7 @@
  * @file   client/src/store/useAppStore.js
  * @layer  store
  * @owner  Frontend (Lakshita)
- * @desc   Global Zustand store managing file tree, active tabs, editor state, and diagnostics.
+ * @desc   Global Zustand store managing file tree, active tabs, editor state, and live problem diagnostics.
  */
 
 import { create } from 'zustand';
@@ -15,8 +15,13 @@ import {
   analyse,
   reviewFinding,
   generateFile,
-  reviewGeneration
+  reviewGeneration,
+  getProblems,
+  checkLive
 } from '../api/client.js';
+
+let typingDebounceTimer = null;
+let latestRequestId = 0;
 
 // ── Application Store ────────────────────────────────────────────────────────
 
@@ -36,6 +41,16 @@ export const useAppStore = create((set, get) => ({
   isLoadingFile: false,
   errorMessage: null,
 
+  // ── Live Problems State ────────────────────────────────────────────────────
+  problems: [],
+  problemsMeta: {
+    checkedAt: null,
+    durationMs: 0,
+    fileCount: 0
+  },
+  liveStatus: 'off', // 'connected' | 'reconnecting' | 'off'
+  isProblemsOpen: true,
+
   // ── Analysis State ─────────────────────────────────────────────────────────
   findingsByPath: {},
   isAnalysing: false,
@@ -46,6 +61,109 @@ export const useAppStore = create((set, get) => ({
   isGenerating: false,
   generationResult: null,
   generationError: null,
+
+  // ── Selectors ──────────────────────────────────────────────────────────────
+
+  /**
+   * Filters project problems for a specific file path.
+   * @param {string} path - Target relative file path.
+   * @returns {Array} List of problems matching the path.
+   */
+  problemsByPath: (path) => {
+    return get().problems.filter((p) => p.path === path);
+  },
+
+  /**
+   * Aggregates error and warning counts mapped by file path.
+   * @returns {Record<string, { errors: number, warnings: number }>}
+   */
+  countsByPath: () => {
+    const counts = {};
+    for (const p of get().problems) {
+      if (!counts[p.path]) {
+        counts[p.path] = { errors: 0, warnings: 0 };
+      }
+      if (p.severity === 'error') {
+        counts[p.path].errors += 1;
+      } else {
+        counts[p.path].warnings += 1;
+      }
+    }
+    return counts;
+  },
+
+  /**
+   * Calculates overall project error and warning totals.
+   * @returns {{ errors: number, warnings: number }}
+   */
+  totalCounts: () => {
+    let errors = 0;
+    let warnings = 0;
+    for (const p of get().problems) {
+      if (p.severity === 'error') errors += 1;
+      else warnings += 1;
+    }
+    return { errors, warnings };
+  },
+
+  // ── Live Problem Actions ───────────────────────────────────────────────────
+
+  /**
+   * Sets current problem results from disk or live checker.
+   * @param {{ checkedAt?: string, durationMs?: number, fileCount?: number, problems: Array }} result
+   */
+  setProblems: (result) => {
+    if (!result) return;
+    set({
+      problems: result.problems || [],
+      problemsMeta: {
+        checkedAt: result.checkedAt || new Date().toISOString(),
+        durationMs: result.durationMs || 0,
+        fileCount: result.fileCount || 0
+      }
+    });
+  },
+
+  /**
+   * Updates SSE connection lifecycle state.
+   * @param {'connected'|'reconnecting'|'off'} liveStatus
+   */
+  setLiveStatus: (liveStatus) => {
+    set({ liveStatus });
+  },
+
+  /**
+   * Toggles visibility of the bottom Problems panel.
+   */
+  toggleProblems: () => {
+    set((state) => ({ isProblemsOpen: !state.isProblemsOpen }));
+  },
+
+  /**
+   * Handles incoming SSE problem push from disk, re-running in-memory overrides if tabs are dirty.
+   * @param {object} streamResult
+   */
+  handleStreamResult: (streamResult) => {
+    const { openTabs } = get();
+    get().setProblems(streamResult);
+
+    // NOTE: If any open tab has unsaved changes, immediately re-check with overrides
+    // because the disk watch result does not know about buffer modifications in RAM.
+    const dirtyTabs = openTabs.filter((t) => t.isDirty);
+    if (dirtyTabs.length > 0) {
+      const overrides = dirtyTabs.map((t) => ({ path: t.path, content: t.content }));
+      const reqId = ++latestRequestId;
+      checkLive(overrides)
+        .then((result) => {
+          if (reqId === latestRequestId) {
+            get().setProblems(result);
+          }
+        })
+        .catch((err) => {
+          console.warn('[LIVE CHECK] Override re-check failed:', err);
+        });
+    }
+  },
 
   // ── Actions: Tree & Tabs ───────────────────────────────────────────────────
 
@@ -91,7 +209,8 @@ export const useAppStore = create((set, get) => ({
   },
 
   /**
-   * Updates editor buffer content for a specified file tab and marks it dirty.
+   * Updates editor buffer content for a specified file tab, marks it dirty,
+   * and debounces a live problem check with all dirty tabs as overrides.
    * @param {string} path - Target tab path.
    * @param {string} content - Updated text content.
    */
@@ -101,6 +220,30 @@ export const useAppStore = create((set, get) => ({
         tab.path === path ? { ...tab, content, isDirty: true } : tab
       )
     }));
+
+    // Debounce live problem check by 500 ms
+    if (typingDebounceTimer) {
+      clearTimeout(typingDebounceTimer);
+    }
+
+    typingDebounceTimer = setTimeout(async () => {
+      const { openTabs } = get();
+      const dirtyTabs = openTabs.filter((t) => t.isDirty);
+      if (dirtyTabs.length === 0) return;
+
+      const overrides = dirtyTabs.map((t) => ({ path: t.path, content: t.content }));
+      const reqId = ++latestRequestId;
+
+      try {
+        const result = await checkLive(overrides);
+        // Discard stale out-of-order responses
+        if (reqId === latestRequestId) {
+          get().setProblems(result);
+        }
+      } catch (err) {
+        console.warn('[LIVE CHECK] Typing check failed:', err);
+      }
+    }, 500);
   },
 
   /**
@@ -122,6 +265,18 @@ export const useAppStore = create((set, get) => ({
         ),
         errorMessage: null
       }));
+
+      // Immediately re-check remaining dirty tabs or disk state
+      const remainingDirty = get().openTabs.filter((t) => t.isDirty);
+      const overrides = remainingDirty.map((t) => ({ path: t.path, content: t.content }));
+      const reqId = ++latestRequestId;
+      checkLive(overrides)
+        .then((result) => {
+          if (reqId === latestRequestId) {
+            get().setProblems(result);
+          }
+        })
+        .catch(() => {});
     } catch (err) {
       set({ errorMessage: `Save failed: ${err.message}` });
     }
@@ -167,11 +322,15 @@ export const useAppStore = create((set, get) => ({
   },
 
   /**
-   * Sets target line number for Monaco editor jump navigation.
-   * @param {number|null} line - Target 1-based line number.
+   * Sets target line and optional column for Monaco editor jump navigation.
+   * @param {number|{ line: number, column?: number }|null} target
    */
-  setJumpToLine: (line) => {
-    set({ jumpToLine: line });
+  setJumpToLine: (target) => {
+    if (typeof target === 'number') {
+      set({ jumpToLine: { line: target, column: 1 } });
+    } else {
+      set({ jumpToLine: target });
+    }
   },
 
   /**

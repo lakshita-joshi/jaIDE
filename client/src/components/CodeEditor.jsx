@@ -2,7 +2,7 @@
  * @file   client/src/components/CodeEditor.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Hosts Monaco editor instance with keybindings, defect markers, and line jumping.
+ * @desc   Hosts Monaco editor instance with keybindings, dual-source markers (AI vs live checks), and line jumping.
  */
 
 import React, { useRef, useEffect } from 'react';
@@ -18,6 +18,7 @@ import { useAppStore } from '../store/useAppStore.js';
  */
 function getLanguage(filePath) {
   if (filePath.endsWith('.js') || filePath.endsWith('.jsx')) return 'javascript';
+  if (filePath.endsWith('.mjs') || filePath.endsWith('.cjs')) return 'javascript';
   if (filePath.endsWith('.json')) return 'json';
   if (filePath.endsWith('.md')) return 'markdown';
   if (filePath.endsWith('.css')) return 'css';
@@ -44,22 +45,27 @@ export default function CodeEditor() {
     jumpToLine,
     setJumpToLine,
     isLoadingFile,
-    findingsByPath
+    findingsByPath,
+    problems
   } = useAppStore();
 
   const currentTab = openTabs.find((t) => t.path === activePath);
 
-  // ── Jump to Line Navigation ────────────────────────────────────────────────
+  // ── Jump to Line / Column Navigation ───────────────────────────────────────
   useEffect(() => {
     if (editorRef.current && jumpToLine !== null) {
-      editorRef.current.revealLineInCenter(jumpToLine);
-      editorRef.current.setPosition({ lineNumber: jumpToLine, column: 1 });
+      const targetLine = typeof jumpToLine === 'number' ? jumpToLine : jumpToLine.line;
+      const targetCol =
+        typeof jumpToLine === 'object' && jumpToLine.column ? jumpToLine.column : 1;
+
+      editorRef.current.revealLineInCenter(targetLine);
+      editorRef.current.setPosition({ lineNumber: targetLine, column: targetCol });
       editorRef.current.focus();
       setJumpToLine(null);
     }
   }, [jumpToLine, setJumpToLine]);
 
-  // ── Defect Markers / Squiggly Underlines ────────────────────────────────────
+  // ── AI Findings Markers (owner: 'jaide-ai') ────────────────────────────────
   useEffect(() => {
     const monaco = monacoRef.current;
     const editor = editorRef.current;
@@ -70,8 +76,8 @@ export default function CodeEditor() {
 
     const fileFindings = findingsByPath[activePath] || [];
 
-    // NOTE: Map findings to Monaco markers: high -> Error, medium -> Warning, low -> Info
-    const markers = fileFindings
+    // NOTE: Keep AI findings isolated under owner 'jaide-ai' to prevent clearing live problem markers
+    const aiMarkers = fileFindings
       .filter((f) => f.accepted !== false)
       .map((f) => {
         let severity = monaco.MarkerSeverity.Info;
@@ -92,8 +98,51 @@ export default function CodeEditor() {
         };
       });
 
-    monaco.editor.setModelMarkers(model, 'jaide-analysis', markers);
+    monaco.editor.setModelMarkers(model, 'jaide-ai', aiMarkers);
   }, [activePath, findingsByPath]);
+
+  // ── Live Problems Markers (owner: 'jaide-live') ────────────────────────────
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    if (!monaco) return;
+
+    // NOTE: Update markers for every loaded model in Monaco so all open tabs show accurate squigglies
+    const models = monaco.editor.getModels();
+    for (const model of models) {
+      const modelPath = model.uri.path.replace(/^\/+/, '');
+      const matchingProblems = problems.filter((p) => {
+        return (
+          modelPath === p.path ||
+          modelPath.endsWith('/' + p.path) ||
+          p.path.endsWith(modelPath)
+        );
+      });
+
+      const maxLine = model.getLineCount();
+      const liveMarkers = matchingProblems.map((p) => {
+        const startLine = Math.min(Math.max(1, p.line), maxLine);
+        const endLine = Math.min(Math.max(1, p.endLine || p.line), maxLine);
+        const lineLen = model.getLineLength(startLine);
+        const startCol = Math.min(Math.max(1, p.column || 1), lineLen + 1);
+        const endLineLen = model.getLineLength(endLine);
+        const endCol = p.endColumn ? Math.min(p.endColumn, endLineLen + 1) : endLineLen + 1;
+
+        return {
+          startLineNumber: startLine,
+          startColumn: startCol,
+          endLineNumber: endLine,
+          endColumn: endCol,
+          message: p.rule ? `[${p.rule}] ${p.message}` : p.message,
+          severity:
+            p.severity === 'error'
+              ? monaco.MarkerSeverity.Error
+              : monaco.MarkerSeverity.Warning
+        };
+      });
+
+      monaco.editor.setModelMarkers(model, 'jaide-live', liveMarkers);
+    }
+  }, [problems, activePath]);
 
   /**
    * Captures editor mount and attaches keyboard shortcuts.

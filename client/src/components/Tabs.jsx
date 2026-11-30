@@ -2,7 +2,7 @@
  * @file   client/src/components/Tabs.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Manages open editor tabs with dirty indicators, switching, and safe closing.
+ * @desc   Manages open editor tabs with dirty indicators, error status highlighting, switching, and safe closing.
  */
 
 import React from 'react';
@@ -15,25 +15,31 @@ import { useAppStore } from '../store/useAppStore.js';
  * @returns {JSX.Element|null}
  */
 export default function Tabs() {
-  const { openTabs, activePath, setActivePath, closeTab } = useAppStore();
+  const { openTabs, activePath, setActivePath, closeTab, countsByPath } = useAppStore();
 
   if (!openTabs || openTabs.length === 0) {
     return null;
   }
+
+  const counts = countsByPath();
 
   return (
     <div className="tabs-bar">
       {openTabs.map((tab) => {
         const isActive = tab.path === activePath;
         const fileName = tab.path.split('/').pop();
+        const hasErrors = (counts[tab.path]?.errors || 0) > 0;
 
         return (
           <div
             key={tab.path}
-            className={`tab-item ${isActive ? 'active' : ''}`}
+            className={`tab-item ${isActive ? 'active' : ''} ${hasErrors ? 'has-error' : ''}`}
             onClick={() => setActivePath(tab.path)}
           >
-            <span className="tab-title" title={tab.path}>
+            <span
+              className={`tab-title ${hasErrors ? 'tab-title-error' : ''}`}
+              title={tab.path}
+            >
               {fileName}
             </span>
 

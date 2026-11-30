@@ -1,0 +1,32 @@
+{
+  "findings": [
+    {
+      "line": 21,
+      "category": "bug",
+      "severity": "high",
+      "message": "Potential null or undefined property access on member.activeLoans when member is not found.",
+      "fix": "Check if member exists before accessing activeLoans: if (!member) return null;"
+    },
+    {
+      "line": 43,
+      "category": "bug",
+      "severity": "high",
+      "message": "Missing await on async service call bookService.createBook().",
+      "fix": "Add await keyword: const newBook = await bookService.createBook(req.body);"
+    },
+    {
+      "line": 58,
+      "category": "security",
+      "severity": "high",
+      "message": "SQL query built using direct string concatenation with untrusted user input.",
+      "fix": "Use parameterized queries or prepared statement placeholders instead of raw string concatenation."
+    },
+    {
+      "line": 46,
+      "category": "style",
+      "severity": "low",
+      "message": "Function 'calculate_late_fee' violates camelCase naming convention.",
+      "fix": "Rename function to 'calculateLateFee' to comply with project style rules."
+    }
+  ]
+}

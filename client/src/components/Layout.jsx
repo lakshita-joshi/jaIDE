@@ -2,13 +2,14 @@
  * @file   client/src/components/Layout.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Top-level grid container organizing sidebar, editor workspace, right AI panel, and status bar.
+ * @desc   Top-level grid container organizing sidebar, editor workspace, bottom problems panel, right AI panel, and status bar.
  */
 
 import React from 'react';
 import FileTree from './FileTree.jsx';
 import Tabs from './Tabs.jsx';
 import CodeEditor from './CodeEditor.jsx';
+import ProblemsPanel from './ProblemsPanel.jsx';
 import FindingsPanel from './FindingsPanel.jsx';
 import StatusBar from './StatusBar.jsx';
 import NewFileDialog from './NewFileDialog.jsx';
@@ -28,10 +29,11 @@ export default function Layout() {
         <FileTree />
       </aside>
 
-      {/* ── Middle: Tabs and Monaco Editor ── */}
+      {/* ── Middle: Tabs, Monaco Editor & Bottom Problems Panel ── */}
       <main className="layout-main">
         <Tabs />
         <CodeEditor />
+        <ProblemsPanel />
       </main>
 
       {/* ── Right Panel: Findings and AI Actions ── */}

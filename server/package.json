@@ -11,7 +11,10 @@
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
+    "eslint": "^9.16.0",
+    "espree": "^10.3.0",
     "express": "^4.21.2",
+    "globals": "^15.13.0",
     "mysql2": "^3.11.5",
     "ollama": "^0.5.14",
     "zod": "^3.23.8"

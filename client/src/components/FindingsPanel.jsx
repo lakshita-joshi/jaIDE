@@ -2,7 +2,7 @@
  * @file   client/src/components/FindingsPanel.jsx
  * @layer  component
  * @owner  Frontend (Lakshita)
- * @desc   Right sidebar panel displaying AI problem analysis findings and review controls.
+ * @desc   Right sidebar panel displaying AI problem analysis findings, review controls, and syntax warnings.
  */
 
 import React from 'react';
@@ -20,7 +20,7 @@ function FindingCard({ finding, activePath }) {
   const { setJumpToLine, reviewFindingAction } = useAppStore();
 
   const handleCardClick = () => {
-    setJumpToLine(finding.line);
+    setJumpToLine({ line: finding.line, column: 1 });
   };
 
   const handleAccept = (e) => {
@@ -91,12 +91,18 @@ export default function FindingsPanel() {
     analyseError,
     runAnalysis,
     setNewFileDialogOpen,
-    health
+    health,
+    problemsByPath
   } = useAppStore();
 
   const currentTab = openTabs.find((t) => t.path === activePath);
   const findings = (activePath && findingsByPath[activePath]) || [];
   const isOllamaOnline = Boolean(health.ollama);
+
+  // Check live syntax errors in currently open active file
+  const activeProblems = activePath ? problemsByPath(activePath) : [];
+  const syntaxErrors = activeProblems.filter((p) => p.source === 'syntax');
+  const syntaxErrorCount = syntaxErrors.length;
 
   const handleAnalyseClick = () => {
     if (!activePath || !currentTab || isAnalysing || !isOllamaOnline) return;
@@ -121,6 +127,13 @@ export default function FindingsPanel() {
       </div>
 
       <div className="panel-button-stack">
+        {/* ── Syntax Error Warning Notice ── */}
+        {syntaxErrorCount > 0 && (
+          <div className="panel-syntax-notice">
+            ⚠️ This file has {syntaxErrorCount} syntax {syntaxErrorCount === 1 ? 'error' : 'errors'}. Fix {syntaxErrorCount === 1 ? 'it' : 'them'} first for better AI results.
+          </div>
+        )}
+
         <button
           className="btn-analyse"
           disabled={!activePath || isAnalysing || !isOllamaOnline}
@@ -151,73 +164,81 @@ export default function FindingsPanel() {
       {isAnalysing && (
         <div className="panel-loading">
           <div className="spinner" />
-          <p>Analysing file with local AI...</p>
-          <small>This can take up to a minute on CPU inference.</small>
+          <p>Analysing code against project style rules...</p>
+          <span className="loading-hint">Local LLM inference can take up to a minute on CPU.</span>
         </div>
       )}
 
       {/* ── State: Error ── */}
       {analyseError && !isAnalysing && (
         <div className="panel-error">
-          <p><strong>Analysis Failed</strong></p>
-          <p className="error-detail">{analyseError}</p>
+          <p>Analysis failed:</p>
+          <code>{analyseError}</code>
         </div>
       )}
 
-      {/* ── State: Empty / Findings List ── */}
-      {!isAnalysing && !analyseError && (
-        <>
-          {!activePath ? (
-            <div className="panel-empty">
-              Open a file from the explorer to run code analysis or generate a new file.
-            </div>
-          ) : findings.length === 0 ? (
-            <div className="panel-empty">
-              Click &quot;Analyse this file&quot; to inspect code with local AI.
-            </div>
-          ) : (
-            <div className="findings-list">
-              {/* High Severity Group */}
-              {highFindings.length > 0 && (
-                <div className="severity-group">
-                  <div className="severity-header high">
-                    <span>High Priority</span>
-                    <span className="count-badge">{highFindings.length}</span>
-                  </div>
-                  {highFindings.map((f) => (
-                    <FindingCard key={f.id} finding={f} activePath={activePath} />
-                  ))}
-                </div>
-              )}
+      {/* ── State: Empty ── */}
+      {!isAnalysing && !analyseError && findings.length === 0 && (
+        <div className="panel-empty">
+          <p>No AI analysis run for this file yet.</p>
+          <p className="empty-hint">Click &ldquo;Analyse this file&rdquo; above to inspect code.</p>
+        </div>
+      )}
 
-              {/* Medium Severity Group */}
-              {mediumFindings.length > 0 && (
-                <div className="severity-group">
-                  <div className="severity-header medium">
-                    <span>Medium Priority</span>
-                    <span className="count-badge">{mediumFindings.length}</span>
-                  </div>
-                  {mediumFindings.map((f) => (
-                    <FindingCard key={f.id} finding={f} activePath={activePath} />
-                  ))}
-                </div>
-              )}
-
-              {/* Low Severity Group */}
-              {lowFindings.length > 0 && (
-                <div className="severity-group">
-                  <div className="severity-header low">
-                    <span>Low Priority / Style</span>
-                    <span className="count-badge">{lowFindings.length}</span>
-                  </div>
-                  {lowFindings.map((f) => (
-                    <FindingCard key={f.id} finding={f} activePath={activePath} />
-                  ))}
-                </div>
-              )}
+      {/* ── State: Findings List ── */}
+      {!isAnalysing && !analyseError && findings.length > 0 && (
+        <div className="findings-scroll-container">
+          {/* High Severity */}
+          {highFindings.length > 0 && (
+            <div className="severity-group">
+              <div className="severity-group-header high">
+                <span>High Severity</span>
+                <span className="severity-count">{highFindings.length}</span>
+              </div>
+              {highFindings.map((finding) => (
+                <FindingCard
+                  key={finding.id}
+                  finding={finding}
+                  activePath={activePath}
+                />
+              ))}
             </div>
           )}
-        </>
+
+          {/* Medium Severity */}
+          {mediumFindings.length > 0 && (
+            <div className="severity-group">
+              <div className="severity-group-header medium">
+                <span>Medium Severity</span>
+                <span className="severity-count">{mediumFindings.length}</span>
+              </div>
+              {mediumFindings.map((finding) => (
+                <FindingCard
+                  key={finding.id}
+                  finding={finding}
+                  activePath={activePath}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Low Severity */}
+          {lowFindings.length > 0 && (
+            <div className="severity-group">
+              <div className="severity-group-header low">
+                <span>Low Severity</span>
+                <span className="severity-count">{lowFindings.length}</span>
+              </div>
+              {lowFindings.map((finding) => (
+                <FindingCard
+                  key={finding.id}
+                  finding={finding}
+                  activePath={activePath}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </aside>
   );

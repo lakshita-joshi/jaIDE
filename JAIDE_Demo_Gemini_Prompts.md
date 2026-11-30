@@ -316,3 +316,154 @@ No code changes.
 <current_files>paste the files involved</current_files>
 <rules>Follow Prompt 0 rules. Print only new and changed files, complete, then the commands to install and test.</rules>
 ```
+
+# Phase 7 : context
+<context_update>
+The demo now gets one more feature. This overrides "Demo features (nothing more)" in Prompt 0:
+
+5. Live Problems checker: the whole demo project is checked for syntax errors, code errors and broken imports
+   - in real time while the user types (unsaved changes included), and
+   - whenever any file in PROJECT_ROOT changes on disk (saved in JAIDE, or edited in another editor).
+   Results show in a bottom Problems panel, as Monaco underlines, as badges in the file tree, and as counts in the status bar.
+
+Approved new libraries (backend only): eslint (v9, Node API), globals, espree.
+No other new libraries. Server-to-browser push uses Server-Sent Events (plain Express + browser EventSource), not WebSockets.
+
+New API (add to <api>):
+GET  /check          -> CheckResult for the files on disk
+POST /check          { overrides: [{ path, content }] } -> CheckResult as if those files had that content (unsaved tabs). Nothing is written to disk and overrides are never stored.
+GET  /check/stream   -> SSE. Sends event "problems" (data = CheckResult) once on connect and again after every change on disk.
+
+CheckResult = {
+  checkedAt: ISO string, durationMs: number, fileCount: number,
+  problems: [{ path, line, column, endLine, endColumn,
+               severity: "error"|"warning",
+               source: "syntax"|"lint"|"import",
+               rule: string|null, message: string }]
+}
+Lines and columns are 1-based. Paths are relative to PROJECT_ROOT with forward slashes.
+
+New upgrade_path item:
+- In-process ESLint + fs.watch -> the same checker inside the Electron main process, plus Ruff for Python files. // TODO(major)
+
+Reply only with: Ready
+</context_update>
+
+# Phase 7
+<task>Phase 7: whole-project checker on the backend, re-run on every file change and pushed to the browser.</task>
+<build>
+- server/package.json: add eslint@9, globals, espree (print the full file).
+
+- src/services/checkService.js (the only file that knows the check rules):
+  // ── Collect files ──
+  listCheckableFiles(): all .js .mjs .cjs .jsx .json files under PROJECT_ROOT, using fileService.safePath().
+    Skip node_modules, .git, .jaide, files over 200 KB, and stop at 500 files (NOTE: keeps every check fast).
+  Module type: read demo-project/package.json "type". .mjs = module, .cjs = commonjs, .js follows "type" (default commonjs).
+  // ── 1. Syntax ──
+  .json: JSON.parse; on failure report line/column (work out the line from the error position), source "syntax".
+  .js etc.: parse with espree ({ ecmaVersion: "latest", sourceType, loc: true, ecmaFeatures: { jsx: true } }).
+    On a parse error report one problem with source "syntax", rule null, and the parser's line and column.
+    A file with a syntax error skips steps 2 and 3 (NOTE: other errors in broken code are noise).
+  // ── 2. Lint (ESLint Node API, config written in code, so the demo project needs no config file) ──
+  One shared ESLint instance: new ESLint({ cwd: PROJECT_ROOT, overrideConfigFile: true, overrideConfig: [{
+      languageOptions: { ecmaVersion: "latest", sourceType, globals: { ...globals.node } },
+      rules: {
+        "no-undef": "error", "no-const-assign": "error", "no-dupe-keys": "error", "no-dupe-args": "error",
+        "no-redeclare": "error", "no-unreachable": "error", "no-func-assign": "error", "no-import-assign": "error",
+        "valid-typeof": "error", "use-isnan": "error", "getter-return": "error", "no-self-assign": "warn",
+        "no-unused-vars": ["warn", { "args": "none" }] } }] })
+    (use two configs, one per sourceType, matched by the files glob, or two instances; pick the simpler).
+  Run eslint.lintText(content, { filePath: absolutePath }) so unsaved content can be checked. Map messages to problems, source "lint", rule = ruleId.
+  NOTE: do NOT enable camelcase, require-await or style rules; those problems are left for the AI "Analyse" feature, so both features keep a clear job.
+  // ── 3. Imports across files ──
+  From each parsed AST collect:
+    exports: names from export named declarations and specifiers, "default", and hasExportAll for export * from.
+    CommonJS: module.exports = { a, b } and exports.a = ... (best effort; if unsure, treat it as exporting anything).
+    imports: relative sources only ("./" or "../") from import declarations, export ... from, and require("./x") calls with a string literal.
+  Resolve each relative source: exact path, then + ".js", then + "/index.js". Resolving outside PROJECT_ROOT = error.
+  Missing file -> error at the import line: "Cannot find './x.js': no such file in the project."
+  ESM named import whose name is not exported by the target (and the target has no export *) ->
+    error at that specifier: "'getBook' is not exported by services/bookService.js."
+  Package imports (express etc.) are not checked.
+  // ── Run ──
+  checkProject(overrides = []): build a Map path -> content from disk, then apply overrides (each path through safePath(); a bad path -> BAD_REQUEST).
+    Cache steps 1-2 per file by sha1(content) so only changed files are re-linted; step 3 always runs over all files (it is cheap).
+    Return a CheckResult, problems sorted by path, then errors before warnings, then line.
+  NOTE comments explaining: why it is rule-based (instant, offline, never makes things up) and why the cache exists.
+
+- src/services/watchService.js:
+  fs.watch(PROJECT_ROOT, { recursive: true }); ignore node_modules, .git, .jaide; debounce 300 ms (one save fires several events).
+  On change: run checkProject() and send the result to every SSE client. If a check is already running, run one more after it finishes and drop extra requests.
+  If recursive watch is not supported on this OS, log one clear line and fall back to re-checking every 3 seconds when any file mtime changed.
+  Keep the latest CheckResult in memory for new SSE clients.
+  // TODO(major): move into the Electron main process.
+
+- src/routes/check.js (wired into app.js; print app.js again):
+  GET /check, POST /check (validate body with zod: overrides max 50 items, content max 200 KB each), and
+  GET /check/stream: headers Content-Type text/event-stream, Cache-Control no-cache, Connection keep-alive, call res.flushHeaders(),
+  send the latest result at once, a ": ping" comment every 25 s, and remove the client on req "close".
+
+- src/index.js: start watchService after the server starts listening; run one check at startup and log
+  "Live check: N files, E errors, W warnings in X ms".
+
+- client/vite.config.js: make sure the /api proxy does not buffer SSE (it normally works; add a comment saying the stream must stay unbuffered).
+</build>
+<test>
+1. curl http://127.0.0.1:4000/api/check -> a CheckResult. Write down the baseline counts (the clean demo project should have 0 errors).
+2. curl -N http://127.0.0.1:4000/api/check/stream -> keep it open. In another terminal, add "const x = ;" to a demo-project file and save it -> a new "problems" event arrives within about 1 second with a syntax error at the right line. Undo it -> another event with the error gone.
+3. Rename an exported function in a services/ file and save -> the routes/ file that imports it gets "'oldName' is not exported by ..." even though you never touched it.
+4. Rename a file that is imported elsewhere -> "Cannot find ..." error in the importing file. Rename it back.
+5. POST /api/check with overrides [{ path: "routes/books.js", content: "const a = ;" }] -> error for that file only; the file on disk is unchanged.
+6. POST /api/check with overrides path "../server/.env" -> 400 BAD_REQUEST (SECURITY test).
+7. Stop Ollama -> everything above still works.
+8. durationMs stays under 500 for the demo project.
+</test>
+
+
+# Phase 8 
+<task>Phase 8: show live problems everywhere in the UI and re-check while typing.</task>
+<build>
+- api/client.js: getProblems(), checkLive(overrides), and openProblemStream(onResult, onStatus), which wraps EventSource("/api/check/stream"), parses "problems" events and reports "connected" or "reconnecting" (EventSource reconnects by itself).
+
+- store/useAppStore.js add:
+  problems (array), problemsMeta { checkedAt, durationMs, fileCount }, liveStatus "connected"|"reconnecting"|"off",
+  isProblemsOpen (default true), setProblems(result), toggleProblems(),
+  selectors: problemsByPath(path), countsByPath() -> { [path]: { errors, warnings } }, totalCounts().
+  Typing re-check: when any open tab's content changes, debounce 500 ms, then call checkLive() with ALL dirty tabs as overrides and setProblems(result).
+  When a stream result arrives while tabs are still dirty, set it, then run the same checkLive() at once (NOTE: the disk result does not know about unsaved edits).
+  Ignore an older response that arrives after a newer one (keep a request counter).
+
+- components/ProblemsPanel.jsx (new): bottom panel, about 200 px high, can be collapsed.
+  Header: "Problems", error and warning counts, "Checked N files · X ms", and a collapse button.
+  Body: grouped by file (file name, folder in grey, count), each row shows a severity icon, message, rule or source in grey, and line:col.
+  Clicking a row opens the file in a tab if it is not open, then jumps to line and column (reuse jumpToLine).
+  States: "No problems in the project" (empty), "Checking..." (first load), "Live check disconnected. Retrying..." (error).
+
+- Layout.jsx: add the bottom row for ProblemsPanel under the editor column (sidebar and right panel stay full height).
+
+- CodeEditor.jsx:
+  Show live problems for EVERY open file as Monaco markers with owner "jaide-live" (error = MarkerSeverity.Error, warning = Warning), using startLineNumber/startColumn/endLineNumber/endColumn from the problem.
+  Keep AI findings under their own owner (for example "jaide-ai"). Never clear one owner's markers when updating the other.
+  Turn off Monaco's own JS/TS diagnostics (monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: true })) in setupMonaco.js, so there is exactly one source of red underlines. NOTE comment why.
+
+- FileTree.jsx: a red badge with the error count (or an amber one for warnings only) next to each file; a folder shows a small red dot when anything inside it has errors.
+- Tabs.jsx: tab name in red when that file has errors.
+- StatusBar.jsx: "⛔ E  ⚠ W" (clicking toggles the Problems panel) and "Live check: on" (green) or "reconnecting" (amber).
+- FindingsPanel.jsx: if the open file has syntax errors, show a small amber note above the Analyse button:
+  "This file has N syntax errors. Fix them first for better AI results." The button still works.
+- App start: open the stream once (in App.jsx with useEffect and cleanup), and also call getProblems() as a first fill.
+- Keyboard: Ctrl+Shift+M toggles the Problems panel (the same shortcut as VS Code).
+- docs/DEMO_SCRIPT.md: add a 45-second "Live check" step (see the test below) with what to say.
+- README.md: add a short "Live Problems checker" section: what it checks, how it works (watcher -> checker -> SSE -> panel), and that it works without Ollama.
+</build>
+<test>
+1. Open the app: the Problems panel and status bar show the same counts as GET /api/check.
+2. Type "const x = ;" in an open file WITHOUT saving -> within about 1 second you see the red underline, a row in Problems, the red tab name, a red badge in the tree and the count going up. Delete it -> everything clears.
+3. Use a variable that does not exist -> "no-undef" error. Add an unused variable -> a warning, not an error.
+4. In services/..., rename an exported function and do not save yet -> the importing routes/ file (not even open) shows "not exported" in Problems. Click the row -> it opens and jumps to the import line. Undo it -> the error clears.
+5. Edit a demo-project file in VS Code or Notepad and save -> JAIDE updates by itself, with no reload.
+6. Break a .json file with a trailing comma -> a syntax error with the right line.
+7. Stop the backend -> the status bar shows "reconnecting"; start it again -> it reconnects by itself and the counts come back.
+8. Stop Ollama -> the live check still works; only the AI buttons are disabled.
+9. Click Analyse on a file with a syntax error -> the amber note is shown and the AI still runs.
+</test> 
