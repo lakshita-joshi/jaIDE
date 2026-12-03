@@ -9,7 +9,7 @@ import path from 'path';
 import app from './app.js';
 import { env } from './config/env.js';
 import { upsertProject } from './db/queries/projects.js';
-import { startWatcher } from './services/watchService.js';
+import { startWatcher, stopWatcher } from './services/watchService.js';
 
 // ── Startup & Initialization ─────────────────────────────────────────────────
 
@@ -34,7 +34,7 @@ async function startServer() {
 
   // SECURITY: The server listens on 127.0.0.1 only to prevent unauthorized local network exposure
   // TODO(major): Replace HTTP server with Electron IPC (window.jaide.fs.*) for the desktop version
-  app.listen(env.PORT, '127.0.0.1', async () => {
+  const server = app.listen(env.PORT, '127.0.0.1', async () => {
     console.log(`🚀 JAIDE backend listening on http://127.0.0.1:${env.PORT}`);
 
     try {
@@ -50,6 +50,30 @@ async function startServer() {
       console.warn(`[WATCH] Failed to initialize live watch service: ${err.message}`);
     }
   });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(
+        `[STARTUP] Port ${env.PORT} is already in use on 127.0.0.1. Stop the existing server process before restarting.`
+      );
+      process.exit(1);
+    }
+    throw err;
+  });
+
+  // NOTE: Close SSE streams and file watchers cleanly so node --watch restarts without EADDRINUSE
+  const shutdown = () => {
+    stopWatcher();
+    if (typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
+    server.close(() => {
+      process.exit(0);
+    });
+  };
+
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }
 
 startServer();

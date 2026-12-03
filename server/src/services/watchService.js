@@ -18,6 +18,7 @@ const IGNORED_DIRS = new Set(['node_modules', '.git', '.jaide']);
 
 let watcher = null;
 let debounceTimer = null;
+let pollTimer = null;
 let isChecking = false;
 let checkPending = false;
 let latestResult = null;
@@ -117,10 +118,11 @@ function scheduleCheck() {
  * Fallback polling mechanism if recursive watching is unsupported by the platform.
  */
 async function startPollingFallback() {
+  if (pollTimer) return;
   console.log('[WATCH] Recursive watch not supported; falling back to 3s polling.');
   let lastMtimes = new Map();
 
-  setInterval(async () => {
+  pollTimer = setInterval(async () => {
     try {
       const files = await listCheckableFiles();
       let hasChanged = false;
@@ -199,8 +201,20 @@ export function stopWatcher() {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
   if (watcher) {
     watcher.close();
     watcher = null;
   }
+  for (const client of sseClients) {
+    try {
+      client.end();
+    } catch {
+      // Ignore already closed sockets
+    }
+  }
+  sseClients.clear();
 }
